@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<section class="hero-section py-5 mb-4">
+    <div class="container">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-6">
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 mb-3">
+                    <i class="bi bi-heart-pulse-fill me-1"></i> Emergency Blood Donor Discovery &amp; Management
+                </span>
+                <h1 class="display-5 fw-bold text-dark">{{ t.brand_name }}</h1>
+                <p class="lead text-danger fw-semibold mb-2">"{{ t.tagline }}"</p>
+                <p class="text-secondary mb-4">{{ t.hero_subtitle }}</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('matching.donor_finder_page') }}" class="btn btn-blood btn-lg px-4">
+                        <i class="bi bi-search-heart me-1"></i> {{ t.nav_find_donors }}
+                    </a>
+                    <a href="{{ url_for('donor.donor_registration_page') }}" class="btn btn-outline-blood btn-lg px-4">
+                        <i class="bi bi-person-plus me-1"></i> {{ t.nav_donor_reg }}
+                    </a>
+                    <a href="{{ url_for('request.blood_request_page') }}" class="btn btn-dark btn-lg px-4">
+                        <i class="bi bi-exclamation-triangle me-1"></i> {{ t.nav_request_blood }}
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-6 text-center">
+                <img src="{{ url_for('static', filename='images/blood-hero.svg') }}"
+                     alt="Blood Donation GPS Matching Illustration"
+                     class="img-fluid rounded-4 shadow-sm"
+                     style="max-height: 360px;">
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container">
+    <!-- Real Database Statistics -->
+    <div class="row g-3 mb-5">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card-health stat-card p-3 h-100">
+                <div class="text-muted small fw-semibold">Total Registered Donors</div>
+                <div class="stat-value mt-1">{{ stats.total_donors }}</div>
+                <div class="small text-secondary mt-1">Live database accounts</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card-health stat-card p-3 h-100">
+                <div class="text-muted small fw-semibold">Currently Available Donors</div>
+                <div class="stat-value mt-1">{{ stats.available_donors }}</div>
+                <div class="small text-secondary mt-1">Ready for compatibility check</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card-health stat-card p-3 h-100">
+                <div class="text-muted small fw-semibold">Total Blood Requests</div>
+                <div class="stat-value mt-1">{{ stats.total_requests }}</div>
+                <div class="small text-secondary mt-1">Recorded emergency &amp; urgent cases</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card-health stat-card p-3 h-100">
+                <div class="text-muted small fw-semibold">Successfully Fulfilled Requests</div>
+                <div class="stat-value mt-1">{{ stats.fulfilled_requests }}</div>
+                <div class="small text-secondary mt-1">Verified completions only</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core Modules -->
+    <h3 class="fw-bold mb-3">Platform Capabilities</h3>
+    <div class="row g-4 mb-5">
+        <div class="col-md-4">
+            <div class="card-health card-health-hover p-4 h-100">
+                <i class="bi bi-geo-alt-fill text-danger fs-2"></i>
+                <h5 class="fw-bold mt-2">GPS &amp; Haversine Matching</h5>
+                <p class="text-muted small mb-0">
+                    Detects browser GPS coordinates with OpenStreetMap Nominatim reverse geocoding and ranks compatible donors by distance without exposing exact residential addresses.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card-health card-health-hover p-4 h-100">
+                <i class="bi bi-shield-check text-danger fs-2"></i>
+                <h5 class="fw-bold mt-2">Hospital Verification &amp; Consent</h5>
+                <p class="text-muted small mb-0">
+                    Emergency requests are verified by authorized hospitals or admins before notifying donors. Donors give explicit consent before sharing contact details.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card-health card-health-hover p-4 h-100">
+                <i class="bi bi-bar-chart-line-fill text-danger fs-2"></i>
+                <h5 class="fw-bold mt-2">Eligibility &amp; Demand Analytics</h5>
+                <p class="text-muted small mb-0">
+                    Tracks donation cooldown intervals, awards verified milestone badges, and analyzes blood demand hotspots with Pandas &amp; Matplotlib.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multilingual Step-by-Step Guidance -->
+    <div class="card-health p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h4 class="fw-bold mb-0"><i class="bi bi-translate text-danger me-2"></i>{{ t.guide_title }}</h4>
+            <div class="btn-group btn-group-sm">
+                <a href="{{ url_for('auth.set_language_redirect', lang_code='en') }}" class="btn {% if current_lang == 'en' %}btn-blood{% else %}btn-outline-secondary{% endif %}">English</a>
+                <a href="{{ url_for('auth.set_language_redirect', lang_code='kn') }}" class="btn {% if current_lang == 'kn' %}btn-blood{% else %}btn-outline-secondary{% endif %}">ಕನ್ನಡ</a>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6"><div class="p-3 bg-light rounded">{{ t.guide_register }}</div></div>
+            <div class="col-md-6"><div class="p-3 bg-light rounded">{{ t.guide_search }}</div></div>
+            <div class="col-md-6"><div class="p-3 bg-light rounded">{{ t.guide_request }}</div></div>
+            <div class="col-md-6"><div class="p-3 bg-light rounded">{{ t.guide_respond }}</div></div>
+        </div>
+    </div>
+</div>
+{% endblock %}

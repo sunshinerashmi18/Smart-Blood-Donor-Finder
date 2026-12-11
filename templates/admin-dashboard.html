@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="mb-4">
+        <h2 class="fw-bold mb-1"><i class="bi bi-shield-lock-fill text-danger me-2"></i>Administrator Dashboard</h2>
+        <p class="text-muted mb-0">Manage donors, verify hospitals &amp; emergency requests, record verified donations, and monitor demand hotspots.</p>
+    </div>
+
+    <div id="adminAlert"></div>
+
+    <!-- Top Metrics -->
+    <div class="row g-3 mb-4" id="adminStatsRow"></div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabRequests">Blood Requests</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabHospitals">Hospitals</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDonors">Donors</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabBanks">Blood Banks</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDonations">Record Verified Donation</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="tabRequests">
+            <div class="card-health p-3 table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>Code</th><th>Patient &amp; Blood</th><th>Hospital</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody id="adminReqBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tabHospitals">
+            <div class="card-health p-3 table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>Name</th><th>Reg #</th><th>City</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody id="adminHospBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tabDonors">
+            <div class="card-health p-3 table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>Name</th><th>Group</th><th>Area</th><th>Available</th><th>Eligibility</th><th>Account</th></tr></thead>
+                    <tbody id="adminDonorBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tabBanks">
+            <div class="row g-3">
+                <div class="col-lg-5">
+                    <div class="card-health p-3">
+                        <h6 class="fw-bold mb-2">Add Verified Blood Bank</h6>
+                        <form id="addBankForm" class="row g-2">
+                            <div class="col-12"><input type="text" class="form-control form-control-sm" id="bankName" placeholder="Blood Bank Name" required></div>
+                            <div class="col-12"><input type="text" class="form-control form-control-sm" id="bankAddr" placeholder="Address" required></div>
+                            <div class="col-md-6"><input type="text" class="form-control form-control-sm" id="bankCity" placeholder="City" required></div>
+                            <div class="col-md-6"><input type="text" class="form-control form-control-sm" id="bankPhone" placeholder="Public Phone"></div>
+                            <div class="col-md-6"><input type="number" step="any" class="form-control form-control-sm" id="bankLat" placeholder="Latitude" required></div>
+                            <div class="col-md-6"><input type="number" step="any" class="form-control form-control-sm" id="bankLon" placeholder="Longitude" required></div>
+                            <div class="col-12"><input type="text" class="form-control form-control-sm" id="bankStock" placeholder="Verified Stock Summary (optional)"></div>
+                            <div class="col-12"><button class="btn btn-sm btn-blood w-100" type="submit">Add Blood Bank</button></div>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card-health p-3 table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead><tr><th>Name</th><th>City</th><th>Verified</th><th>Action</th></tr></thead>
+                            <tbody id="adminBanksBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tabDonations">
+            <div class="row g-3">
+                <div class="col-lg-5">
+                    <div class="card-health p-3">
+                        <h6 class="fw-bold mb-2">Record &amp; Verify Completed Donation</h6>
+                        <form id="recordDonationForm" class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">Donor</label>
+                                <select class="form-select form-select-sm" id="donDonorId" required></select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">Linked Request (Optional)</label>
+                                <select class="form-select form-select-sm" id="donReqId">
+                                    <option value="">-- Voluntary / Walk-in Donation --</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Donation Date</label>
+                                <input type="date" class="form-control form-control-sm" id="donDate" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Units</label>
+                                <input type="number" class="form-control form-control-sm" id="donUnits" value="1" min="1" max="5" required>
+                            </div>
+                            <div class="col-12">
+                                <input type="text" class="form-control form-control-sm" id="donCenter" placeholder="Hospital / Blood Bank Name">
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-sm btn-blood w-100">Verify &amp; Record Donation</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card-health p-3 table-responsive">
+                        <h6 class="fw-bold mb-2">Donation Records</h6>
+                        <table class="table table-sm align-middle">
+                            <thead><tr><th>Donor</th><th>Date</th><th>Center</th><th>Verified</th></tr></thead>
+                            <tbody id="adminDonationsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("donDate").valueAsDate = new Date();
+
+async function loadAdminOverview() {
+    const data = await apiFetch("/api/admin/overview");
+    const s = data.stats;
+
+    document.getElementById("adminStatsRow").innerHTML = [
+        ["Total Donors", s.total_donors],
+        ["Available Donors", s.available_donors],
+        ["Pending Hospitals", s.pending_hospitals],
+        ["Pending Requests", s.pending_requests],
+        ["Fulfilled Requests", s.fulfilled_requests],
+        ["Verified Donations", s.verified_donations],
+    ].map(([label, val]) => `
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="card-health stat-card p-3">
+                <div class="small text-muted">${label}</div>
+                <div class="fs-3 fw-bold text-danger">${val}</div>
+            </div>
+        </div>
+    `).join("");
+
+    document.getElementById("adminReqBody").innerHTML = data.requests.map((r) => `
+        <tr>
+            <td><code>${escapeHtml(r.tracking_code)}</code></td>
+            <td>${escapeHtml(r.patient_name)} <span class="blood-pill">${escapeHtml(r.required_blood_group)}</span></td>
+            <td>${escapeHtml(r.hospital_name)}</td>
+            <td><span class="status-chip ${statusBadgeClass(r.status)}">${escapeHtml(r.status)}</span> ${r.is_flagged ? '<span class="badge bg-dark">Flagged</span>' : ''}</td>
+            <td>
+                ${r.status === 'Pending Verification' && !r.is_flagged ? `<button class="btn btn-xs btn-sm btn-blood" onclick="adminVerifyReq(${r.id})">Verify &amp; Notify</button>` : ''}
+                ${!r.is_flagged && r.status !== 'Fulfilled' ? `<button class="btn btn-sm btn-outline-danger" onclick="adminFlagReq(${r.id})">Flag/Cancel</button>` : ''}
+            </td>
+        </tr>
+    `).join("");
+
+    document.getElementById("adminHospBody").innerHTML = data.hospitals.map((h) => `
+        <tr>
+            <td>${escapeHtml(h.name)}</td>
+            <td><code>${escapeHtml(h.registration_number)}</code></td>
+            <td>${escapeHtml(h.city)}</td>
+            <td><span class="badge ${h.verification_status === 'Verified' ? 'bg-success' : (h.verification_status === 'Rejected' ? 'bg-danger' : 'bg-warning text-dark')}">${escapeHtml(h.verification_status)}</span></td>
+            <td>
+                ${h.verification_status !== 'Verified' ? `<button class="btn btn-sm btn-success" onclick="verifyHospital(${h.id}, 'Verified')">Approve</button>` : ''}
+                ${h.verification_status !== 'Rejected' ? `<button class="btn btn-sm btn-outline-danger" onclick="verifyHospital(${h.id}, 'Rejected')">Reject</button>` : ''}
+            </td>
+        </tr>
+    `).join("");
+
+    document.getElementById("adminDonorBody").innerHTML = data.donors.map((d) => `
+        <tr>
+            <td>${escapeHtml(d.name)} <div class="small text-muted">${escapeHtml(d.email)}</div></td>
+            <td><span class="blood-pill">${escapeHtml(d.blood_group)}</span></td>
+            <td>${escapeHtml(d.general_location)}</td>
+            <td>${d.is_available ? 'Yes' : 'No'}</td>
+            <td>${escapeHtml(d.eligibility_status)}</td>
+            <td>
+                <button class="btn btn-sm ${d.is_active ? 'btn-outline-danger' : 'btn-outline-success'}" onclick="toggleDonorActive(${d.id}, ${!d.is_active})">
+                    ${d.is_active ? 'Deactivate' : 'Activate'}
+                </button>
+            </td>
+        </tr>
+    `).join("");
+
+    document.getElementById("adminBanksBody").innerHTML = data.blood_banks.map((b) => `
+        <tr>
+            <td>${escapeHtml(b.name)}</td>
+            <td>${escapeHtml(b.city)}</td>
+            <td><span class="badge ${b.is_verified ? 'bg-success' : 'bg-secondary'}">${b.is_verified ? 'Verified' : 'Unverified'}</span></td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="toggleBankVerify(${b.id}, ${!b.is_verified})">
+                    ${b.is_verified ? 'Unverify' : 'Verify'}
+                </button>
+            </td>
+        </tr>
+    `).join("");
+
+    document.getElementById("adminDonationsBody").innerHTML = data.donations.map((don) => `
+        <tr>
+            <td>${escapeHtml(don.donor_name)}</td>
+            <td>${escapeHtml(don.donation_date)}</td>
+            <td>${escapeHtml(don.hospital_name || 'N/A')}</td>
+            <td><span class="badge ${don.verified ? 'bg-success' : 'bg-secondary'}">${don.verified ? 'Verified' : 'Self-reported'}</span></td>
+        </tr>
+    `).join("");
+
+    document.getElementById("donDonorId").innerHTML = data.donors.map((d) =>
+        `<option value="${d.id}">${escapeHtml(d.name)} (${escapeHtml(d.blood_group)})</option>`
+    ).join("");
+
+    document.getElementById("donReqId").innerHTML = `<option value="">-- Voluntary Donation --</option>` +
+        data.requests.filter((r) => r.status !== "Cancelled").map((r) =>
+            `<option value="${r.id}">${escapeHtml(r.tracking_code)} - ${escapeHtml(r.required_blood_group)} (${escapeHtml(r.hospital_name)})</option>`
+        ).join("");
+}
+
+async function adminVerifyReq(id) {
+    try {
+        const res = await apiFetch(`/api/requests/${id}/verify`, { method: "POST", body: JSON.stringify({}) });
+        showAlert("adminAlert", res.message, "success");
+        loadAdminOverview();
+    } catch (err) {
+        showAlert("adminAlert", err.message, "danger");
+    }
+}
+
+async function adminFlagReq(id) {
+    try {
+        const res = await apiFetch(`/api/admin/requests/${id}/flag`, {
+            method: "POST",
+            body: JSON.stringify({ is_flagged: true, flag_reason: "Flagged during admin moderation" }),
+        });
+        showAlert("adminAlert", res.message, "warning");
+        loadAdminOverview();
+    } catch (err) {
+        showAlert("adminAlert", err.message, "danger");
+    }
+}
+
+async function verifyHospital(id, status) {
+    try {
+        const res = await apiFetch(`/api/admin/hospitals/${id}/verify`, {
+            method: "POST",
+            body: JSON.stringify({ status }),
+        });
+        showAlert("adminAlert", res.message, "success");
+        loadAdminOverview();
+    } catch (err) {
+        showAlert("adminAlert", err.message, "danger");
+    }
+}
+
+async function toggleDonorActive(id, isActive) {
+    try {
+        const res = await apiFetch(`/api/admin/donors/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ is_active: isActive }),
+        });
+        showAlert("adminAlert", res.message, "success");
+        loadAdminOverview();
+    } catch (err) {
+        showAlert("adminAlert", err.message, "danger");
+    }
+}
+
+async function toggleBankVerify(id, isVerified) {
+    try {
+        const res = await apiFetch(`/api/admin/blood-banks/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ is_verified: isVerified }),
+        });
+        showAlert("adminAlert", res.message, "success");
+        loadAdminOverview();
+    } catch (err) {
+        showAlert("adminAlert", err.message, "danger");
+    }
+}
+
+document.getElementById("addBankForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiFetch("/api/admin/blood-banks", {
+            method: "POST",
+            body: JSON.stringify({
+                name: document.getElementById("bankName").value,
+                address: document.getElementById("bankAddr").value,
+                city: document.getElementById("bankCity").value,
+                public_phone: document.getElementById("bankPhone").value,
+                latitude: document.getElementById("bankLat").value,
+                longitude: document.getElementById("bankLon").value,
+                verified_stock_info: document.getElementById("bankStock").value,
+                is_verified: true,
+            }),
+        });
+        showAlert("adminAlert", res.message, "success");
+        e.target.reset();
+        loadAdminOverview();
+    } catch (err) {
+        showAlert("adminAlert", err.message, "danger");
+    }
+});
+
+document.getElementById("recordDonationForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiFetch("/api/admin/donations", {
+            method: "POST",
+            body: JSON.stringify({
+                donor_id: document.getElementById("donDonorId").value,
+                blood_request_id: document.getElementById("donReqId").value || null,
+                donation_date: document.getElementById("donDate").value,
+                units: document.getElementById("donUnits").value,
+                location_label: document.getElementById("donCenter").value,
+                mark_request_fulfilled: true,
+            }),
+        });
+        showAlert("adminAlert", res.message, "success");
+        loadAdminOverview();
+    } catch (err) {
+        showAlert("adminAlert", err.message, "danger");
+    }
+});
+
+loadAdminOverview();
+</script>
+{% endblock %}

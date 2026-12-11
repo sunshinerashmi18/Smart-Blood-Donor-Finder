@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Donor Dashboard - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">Donor Dashboard</h2>
+            <p class="text-muted mb-0">Manage your availability, GPS location, eligibility timeline, and recognition badges.</p>
+        </div>
+        <div class="d-flex align-items-center gap-3 card-health px-3 py-2">
+            <span class="fw-semibold small">Availability Status:</span>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="availabilitySwitch">
+                <label class="form-check-label fw-bold" for="availabilitySwitch" id="availabilityLabel">Loading...</label>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboardAlert"></div>
+
+    <div class="row g-4">
+        <!-- Eligibility & Badges Column -->
+        <div class="col-lg-5">
+            <div class="card-health p-4 mb-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-calendar-check text-danger me-2"></i>Eligibility &amp; Cooldown Tracker</h5>
+                <div id="eligibilityCard">Loading eligibility...</div>
+            </div>
+
+            <div class="card-health p-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-award-fill text-danger me-2"></i>Earned Recognition Badges</h5>
+                <div id="badgesList" class="d-flex flex-column gap-2">Loading badges...</div>
+            </div>
+        </div>
+
+        <!-- Profile Edit & Donation History Column -->
+        <div class="col-lg-7">
+            <div class="card-health p-4 mb-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-person-badge text-danger me-2"></i>My Donor Profile</h5>
+                <form id="profileForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Full Name</label>
+                            <input type="text" class="form-control" id="profName" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Blood Group</label>
+                            <select class="form-select" id="profBloodGroup">
+                                {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                <option value="{{ bg }}">{{ bg }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Age</label>
+                            <input type="number" class="form-control" id="profAge" min="18" max="65" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Contact Number</label>
+                            <input type="tel" class="form-control" id="profPhone" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Last Donation Date</label>
+                            <input type="date" class="form-control" id="profLastDate">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Current Location</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="profLocation" required>
+                                <button type="button" class="btn btn-outline-blood" id="btnUpdateGps">
+                                    <i class="bi bi-crosshair"></i> {{ t.btn_get_gps }}
+                                </button>
+                            </div>
+                            <div id="profGpsStatus" class="small text-muted mt-1"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Latitude</label>
+                            <input type="number" step="any" class="form-control form-control-sm" id="profLat">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Longitude</label>
+                            <input type="number" step="any" class="form-control form-control-sm" id="profLon">
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-blood">Save Profile Changes</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card-health p-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-danger me-2"></i>Donation History</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Center / Hospital</th>
+                                <th>Units</th>
+                                <th>Verification</th>
+                            </tr>
+                        </thead>
+                        <tbody id="donationHistoryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/gps.js') }}"></script>
+<script>
+async function loadDonorDashboard() {
+    try {
+        const data = await apiFetch("/api/donors/profile");
+        const d = data.donor;
+        const e = data.eligibility;
+
+        document.getElementById("profName").value = d.name || "";
+        document.getElementById("profBloodGroup").value = d.blood_group || "O+";
+        document.getElementById("profAge").value = d.age || "";
+        document.getElementById("profPhone").value = d.contact_number || "";
+        document.getElementById("profLastDate").value = d.last_donation_date || "";
+        document.getElementById("profLocation").value = d.general_location || "";
+        document.getElementById("profLat").value = d.latitude || "";
+        document.getElementById("profLon").value = d.longitude || "";
+
+        const sw = document.getElementById("availabilitySwitch");
+        sw.checked = Boolean(d.is_available);
+        document.getElementById("availabilityLabel").textContent = d.is_available ? "Available" : "Unavailable";
+
+        const badgeClass = e.is_eligible ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis";
+        document.getElementById("eligibilityCard").innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="status-chip ${badgeClass}">${escapeHtml(e.status_label)}</span>
+                <span class="small text-muted">Cooldown Rule: ${e.cooldown_days} days</span>
+            </div>
+            <div class="small mb-2">
+                <strong>Next Eligible Date:</strong> ${escapeHtml(e.next_eligible_date || "N/A")}
+                ${e.days_remaining > 0 ? `(${e.days_remaining} day(s) left)` : ""}
+            </div>
+            <p class="small text-muted mb-0">${escapeHtml(e.explanation)}</p>
+        `;
+
+        const badgesEl = document.getElementById("badgesList");
+        if (!data.badges || data.badges.length === 0) {
+            badgesEl.innerHTML = `<div class="text-muted small">No badges earned yet.</div>`;
+        } else {
+            badgesEl.innerHTML = data.badges.map((b) => `
+                <div class="badge-earned">
+                    <div class="fw-bold text-danger"><i class="bi bi-patch-check-fill me-1"></i>${escapeHtml(b.badge_name)}</div>
+                    <div class="small text-dark">${escapeHtml(b.description)}</div>
+                    <div class="small text-muted mt-1">${escapeHtml(b.awarded_reason)}</div>
+                </div>
+            `).join("");
+        }
+
+        const tbody = document.getElementById("donationHistoryBody");
+        if (!data.donations || data.donations.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="text-muted text-center">No donation records yet.</td></tr>`;
+        } else {
+            tbody.innerHTML = data.donations.map((don) => `
+                <tr>
+                    <td>${escapeHtml(don.donation_date)}</td>
+                    <td>${escapeHtml(don.hospital_name || "Self-reported")}</td>
+                    <td>${don.units}</td>
+                    <td>
+                        <span class="badge ${don.verified ? 'bg-success' : 'bg-secondary'}">
+                            ${don.verified ? 'Verified' : 'Self-reported'}
+                        </span>
+                    </td>
+                </tr>
+            `).join("");
+        }
+    } catch (err) {
+        showAlert("dashboardAlert", err.message, "danger");
+    }
+}
+
+document.getElementById("availabilitySwitch").addEventListener("change", async (e) => {
+    try {
+        const res = await apiFetch("/api/donors/availability", {
+            method: "PATCH",
+            body: JSON.stringify({ is_available: e.target.checked }),
+        });
+        document.getElementById("availabilityLabel").textContent = res.is_available ? "Available" : "Unavailable";
+        showAlert("dashboardAlert", res.message, "success");
+    } catch (err) {
+        showAlert("dashboardAlert", err.message, "danger");
+    }
+});
+
+document.getElementById("btnUpdateGps").addEventListener("click", () => {
+    detectCurrentGPS({
+        latInputId: "profLat",
+        lonInputId: "profLon",
+        locationInputId: "profLocation",
+        statusElementId: "profGpsStatus",
+    });
+});
+
+document.getElementById("profileForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiFetch("/api/donors/profile", {
+            method: "PUT",
+            body: JSON.stringify({
+                full_name: document.getElementById("profName").value,
+                blood_group: document.getElementById("profBloodGroup").value,
+                age: document.getElementById("profAge").value,
+                contact_number: document.getElementById("profPhone").value,
+                last_donation_date: document.getElementById("profLastDate").value,
+                general_location: document.getElementById("profLocation").value,
+                latitude: document.getElementById("profLat").value,
+                longitude: document.getElementById("profLon").value,
+            }),
+        });
+        showAlert("dashboardAlert", res.message, "success");
+        loadDonorDashboard();
+    } catch (err) {
+        showAlert("dashboardAlert", err.message, "danger");
+    }
+});
+
+loadDonorDashboard();
+</script>
+{% endblock %}

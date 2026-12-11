@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_blood_banks }} - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-hospital text-danger me-2"></i>{{ t.nav_blood_banks }}</h2>
+            <p class="text-muted mb-0">Locate verified blood banks and registered hospitals. Blood stock summaries are displayed only when verified entries exist.</p>
+        </div>
+        <button class="btn btn-outline-blood" data-bs-toggle="modal" data-bs-target="#hospitalRegModal">
+            <i class="bi bi-building-add me-1"></i> Register Hospital Account
+        </button>
+    </div>
+
+    <div class="card-health p-3 mb-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" class="form-control" id="citySearch" placeholder="Filter by city or area (e.g. Bengaluru)">
+            </div>
+            <div class="col-md-4">
+                <button type="button" class="btn btn-outline-blood w-100" id="btnBankGps">
+                    <i class="bi bi-crosshair"></i> {{ t.btn_get_gps }} (Sort Nearest)
+                </button>
+            </div>
+            <div class="col-md-3">
+                <button type="button" class="btn btn-blood w-100" id="btnFilterBanks">Search Facilities</button>
+            </div>
+        </div>
+        <div id="bankGpsStatus" class="small text-muted mt-1"></div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card-health p-3">
+                <div id="locatorMap" class="map-container"></div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card-health p-3 h-100">
+                <h5 class="fw-bold mb-3">Verified Blood Banks &amp; Hospitals</h5>
+                <div id="facilitiesList" class="d-flex flex-column gap-2" style="max-height: 410px; overflow-y: auto;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hospital Registration Modal -->
+<div class="modal fade" id="hospitalRegModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Register Hospital for Verification</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="hospRegAlert"></div>
+                <form id="hospitalRegForm" class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Hospital Name *</label>
+                        <input type="text" class="form-control" id="hospName" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Official Registration Number *</label>
+                        <input type="text" class="form-control" id="hospRegNo" required placeholder="e.g. KA-BLR-HOSP-205">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Official Email *</label>
+                        <input type="email" class="form-control" id="hospEmail" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Password *</label>
+                        <input type="password" class="form-control" id="hospPassword" required minlength="6">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Public Contact Phone *</label>
+                        <input type="tel" class="form-control" id="hospPhone" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">City *</label>
+                        <input type="text" class="form-control" id="hospCity" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Address *</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="hospAddress" required>
+                            <button type="button" class="btn btn-outline-blood" id="btnHospGps">{{ t.btn_get_gps }}</button>
+                        </div>
+                        <div id="hospGpsStatus" class="small text-muted mt-1"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-muted">Latitude</label>
+                        <input type="number" step="any" class="form-control form-control-sm" id="hospLat" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-muted">Longitude</label>
+                        <input type="number" step="any" class="form-control form-control-sm" id="hospLon" required>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="hospConsent" required>
+                            <label class="form-check-label small" for="hospConsent">
+                                I confirm the hospital details are accurate and consent to Administrator verification review.
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-blood w-100">Submit Hospital Registration</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/gps.js') }}"></script>
+<script src="{{ url_for('static', filename='js/donor-map.js') }}"></script>
+<script>
+const locatorMap = new DonorMapManager("locatorMap");
+let userCoords = null;
+
+async function loadFacilities() {
+    const city = document.getElementById("citySearch").value.trim();
+    const params = new URLSearchParams();
+    if (city) params.set("city", city);
+    if (userCoords) {
+        params.set("latitude", userCoords.latitude);
+        params.set("longitude", userCoords.longitude);
+    }
+
+    const [banksRes, hospRes] = await Promise.all([
+        apiFetch(`/api/blood-banks?${params.toString()}`),
+        apiFetch("/api/hospitals"),
+    ]);
+
+    locatorMap.renderSearchResults({
+        searchLocation: userCoords,
+        donors: [],
+        bloodBanks: banksRes.blood_banks,
+        hospitals: hospRes.hospitals,
+    });
+
+    const listEl = document.getElementById("facilitiesList");
+    const items = [
+        ...banksRes.blood_banks.map((b) => ({ ...b, kind: "Verified Blood Bank" })),
+        ...hospRes.hospitals.map((h) => ({ ...h, kind: `Hospital (${h.verification_status})` })),
+    ];
+
+    if (!items.length) {
+        listEl.innerHTML = `<div class="text-muted small">No facilities match your filter.</div>`;
+        return;
+    }
+
+    listEl.innerHTML = items.map((item) => `
+        <div class="border rounded p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="fw-bold text-dark">${escapeHtml(item.name)}</div>
+                <span class="badge bg-success-subtle text-success">${escapeHtml(item.kind)}</span>
+            </div>
+            <div class="small text-muted mt-1">${escapeHtml(item.address)}, ${escapeHtml(item.city)}</div>
+            ${item.approx_distance_km !== undefined ? `<div class="small text-primary">Approx. ${item.approx_distance_km} km away</div>` : ""}
+            ${item.public_phone ? `<div class="small"><i class="bi bi-telephone"></i> ${escapeHtml(item.public_phone)}</div>` : ""}
+            ${item.verified_stock_info || item.verified_stock_summary
+                ? `<div class="small text-success mt-1"><strong>Verified Stock:</strong> ${escapeHtml(item.verified_stock_info || item.verified_stock_summary)}</div>`
+                : `<div class="small text-secondary mt-1 fst-italic">Live blood stock not entered/published.</div>`
+            }
+        </div>
+    `).join("");
+}
+
+document.getElementById("btnBankGps").addEventListener("click", () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            userCoords = {
+                latitude: Number(pos.coords.latitude.toFixed(6)),
+                longitude: Number(pos.coords.longitude.toFixed(6)),
+                label: "Your Current Location",
+            };
+            document.getElementById("bankGpsStatus").textContent = `Sorted by distance from (${userCoords.latitude}, ${userCoords.longitude})`;
+            loadFacilities();
+        },
+        () => {
+            document.getElementById("bankGpsStatus").textContent = "GPS permission denied. Showing all facilities.";
+        }
+    );
+});
+
+document.getElementById("btnFilterBanks").addEventListener("click", loadFacilities);
+
+document.getElementById("btnHospGps").addEventListener("click", () => {
+    detectCurrentGPS({
+        latInputId: "hospLat",
+        lonInputId: "hospLon",
+        locationInputId: "hospAddress",
+        statusElementId: "hospGpsStatus",
+    });
+});
+
+document.getElementById("hospitalRegForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiFetch("/api/hospitals/register", {
+            method: "POST",
+            body: JSON.stringify({
+                name: document.getElementById("hospName").value,
+                registration_number: document.getElementById("hospRegNo").value,
+                email: document.getElementById("hospEmail").value,
+                password: document.getElementById("hospPassword").value,
+                public_phone: document.getElementById("hospPhone").value,
+                city: document.getElementById("hospCity").value,
+                address: document.getElementById("hospAddress").value,
+                latitude: document.getElementById("hospLat").value,
+                longitude: document.getElementById("hospLon").value,
+                consent_given: document.getElementById("hospConsent").checked,
+            }),
+        });
+        showAlert("hospRegAlert", res.message, "success");
+        setTimeout(() => { window.location.href = res.redirect_url || "/emergency-dashboard"; }, 1000);
+    } catch (err) {
+        showAlert("hospRegAlert", err.message, "danger");
+    }
+});
+
+loadFacilities();
+</script>
+{% endblock %}

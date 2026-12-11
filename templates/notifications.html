@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_notifications }} - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-0"><i class="bi bi-bell-fill text-danger me-2"></i>{{ t.nav_notifications }}</h2>
+            <p class="text-muted mb-0">View verified blood request alerts and respond with explicit contact-sharing consent.</p>
+        </div>
+        <span class="badge bg-light text-dark border">In-App Notification Center</span>
+    </div>
+
+    <div class="alert alert-light border small mb-4">
+        <i class="bi bi-info-circle me-1 text-primary"></i>
+        <strong>Delivery Transparency:</strong> Alerts are delivered in-app. External SMS/Email channels remain inactive unless provider credentials are configured by the administrator.
+    </div>
+
+    <div id="notifAlert"></div>
+    <div id="notificationsList" class="d-flex flex-column gap-3">
+        <div class="text-muted">Loading notifications...</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const isDonor = "{{ current_user.role }}" === "donor";
+
+async function loadNotifications() {
+    const data = await apiFetch("/api/notifications");
+    const container = document.getElementById("notificationsList");
+    if (!data.notifications.length) {
+        container.innerHTML = `<div class="card-health p-4 text-center text-muted">You have no notifications yet.</div>`;
+        return;
+    }
+
+    container.innerHTML = data.notifications.map((n) => `
+        <div class="card-health p-4 ${n.is_read ? '' : 'border-danger'}">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <h5 class="fw-bold mb-1">${escapeHtml(n.title)}</h5>
+                    <div class="small text-muted">
+                        <strong>Blood Group:</strong> ${escapeHtml(n.required_blood_group || "N/A")} &bull;
+                        <strong>Hospital Area:</strong> ${escapeHtml(n.general_hospital_location || "N/A")} &bull;
+                        <strong>Approx. Distance:</strong> ${n.approx_distance_km ?? "N/A"} km &bull;
+                        <strong>Urgency:</strong> ${escapeHtml(n.emergency_level || "N/A")} &bull;
+                        <strong>Date:</strong> ${escapeHtml(n.request_date || "N/A")}
+                    </div>
+                </div>
+                <span class="badge ${n.response_status === 'Accepted' ? 'bg-success' : (n.response_status === 'Declined' ? 'bg-secondary' : 'bg-warning text-dark')}">
+                    Response: ${escapeHtml(n.response_status)}
+                </span>
+            </div>
+            <p class="mt-2 mb-2">${escapeHtml(n.message)}</p>
+            <div class="small text-muted mb-3">Channel: ${escapeHtml(n.external_delivery_status)}</div>
+
+            ${isDonor && n.blood_request_id ? `
+                <div class="border-top pt-3">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="consent_${n.id}" ${n.consent_to_share_contact ? 'checked' : ''}>
+                        <label class="form-check-label small" for="consent_${n.id}">
+                            I consent to share my contact number with the verified hospital/requester if I accept this request.
+                        </label>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-sm btn-success" onclick="respondNotif(${n.id}, 'Accepted')">
+                            <i class="bi bi-check-lg"></i> Accept Request
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="respondNotif(${n.id}, 'Declined')">
+                            <i class="bi bi-x-lg"></i> Decline
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="respondNotif(${n.id}, 'Unavailable')">
+                            Mark Myself Unavailable
+                        </button>
+                    </div>
+                </div>
+            ` : `
+                <button class="btn btn-sm btn-outline-secondary" onclick="markRead(${n.id})">Mark Read</button>
+            `}
+        </div>
+    `).join("");
+}
+
+async function markRead(id) {
+    await apiFetch(`/api/notifications/${id}/read`, { method: "POST" });
+    loadNotifications();
+}
+
+async function respondNotif(id, action) {
+    const consentEl = document.getElementById(`consent_${id}`);
+    try {
+        const res = await apiFetch(`/api/notifications/${id}/respond`, {
+            method: "POST",
+            body: JSON.stringify({
+                action,
+                consent_to_share_contact: consentEl ? consentEl.checked : false,
+            }),
+        });
+        showAlert("notifAlert", res.message, "success");
+        loadNotifications();
+    } catch (err) {
+        showAlert("notifAlert", err.message, "danger");
+    }
+}
+
+loadNotifications();
+</script>
+{% endblock %}

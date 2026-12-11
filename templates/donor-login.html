@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_login }} - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center g-4">
+        <div class="col-lg-5">
+            <div class="card-health p-4 h-100">
+                <h3 class="fw-bold mb-1">Account Sign In</h3>
+                <p class="text-muted small mb-3">Sign in as a Donor, Blood Requester, Hospital, or Administrator.</p>
+                <div id="loginAlert"></div>
+                <form id="loginForm">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Email Address</label>
+                        <input type="email" class="form-control" id="loginEmail" required placeholder="name@example.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Password</label>
+                        <input type="password" class="form-control" id="loginPassword" required>
+                    </div>
+                    <button type="submit" class="btn btn-blood w-100">Sign In</button>
+                </form>
+
+                <hr class="my-4">
+                <div class="bg-light p-3 rounded small">
+                    <div class="fw-bold mb-1">Demo Credentials (Seeded Database):</div>
+                    <div><strong>Admin:</strong> <code>admin@smartblood.org</code> / <code>Admin@123</code></div>
+                    <div><strong>Hospital:</strong> <code>hospital@smartblood.org</code> / <code>Hospital@123</code></div>
+                    <div><strong>Donor:</strong> <code>aarav@example.com</code> / <code>Donor@123</code></div>
+                    <div><strong>Requester:</strong> <code>requester@smartblood.org</code> / <code>Requester@123</code></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card-health p-4 h-100">
+                <h3 class="fw-bold mb-1">New Blood Requester Account</h3>
+                <p class="text-muted small mb-3">Want to register as a Donor instead? <a href="{{ url_for('donor.donor_registration_page') }}" class="text-danger fw-semibold">Go to Donor Registration</a>.</p>
+                <div id="regUserAlert"></div>
+                <form id="requesterRegForm">
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Full Name</label>
+                        <input type="text" class="form-control" id="reqFullName" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Email Address</label>
+                        <input type="email" class="form-control" id="reqEmail" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Phone Number</label>
+                        <input type="tel" class="form-control" id="reqPhone" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Password</label>
+                        <input type="password" class="form-control" id="reqPassword" required minlength="6">
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="reqConsent" required>
+                        <label class="form-check-label small" for="reqConsent">
+                            I consent to storing my contact details for managing blood requests.
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-outline-blood w-100">Create Requester Account</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const res = await apiFetch("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({
+                email: document.getElementById("loginEmail").value,
+                password: document.getElementById("loginPassword").value,
+                next: params.get("next"),
+            }),
+        });
+        window.location.href = res.redirect_url || "/";
+    } catch (err) {
+        showAlert("loginAlert", err.message, "danger");
+    }
+});
+
+document.getElementById("requesterRegForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiFetch("/api/auth/register", {
+            method: "POST",
+            body: JSON.stringify({
+                full_name: document.getElementById("reqFullName").value,
+                email: document.getElementById("reqEmail").value,
+                phone: document.getElementById("reqPhone").value,
+                password: document.getElementById("reqPassword").value,
+                consent_given: document.getElementById("reqConsent").checked,
+                role: "requester",
+            }),
+        });
+        window.location.href = res.redirect_url || "/blood-request";
+    } catch (err) {
+        showAlert("regUserAlert", err.message, "danger");
+    }
+});
+</script>
+{% endblock %}

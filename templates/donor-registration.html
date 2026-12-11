@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_donor_reg }} - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card-health p-4 p-md-5">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="blood-pill"><i class="bi bi-droplet-fill"></i></span>
+                    <h2 class="fw-bold mb-0">{{ t.nav_donor_reg }}</h2>
+                </div>
+                <p class="text-muted mb-4">Register as a voluntary blood donor. Your exact GPS coordinates and phone number are protected and never exposed in public searches.</p>
+
+                <div id="regAlert"></div>
+
+                <form id="donorRegForm" novalidate>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Full Name *</label>
+                            <input type="text" class="form-control" id="fullName" required placeholder="e.g. Aarav Sharma">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Email Address *</label>
+                            <input type="email" class="form-control" id="email" required placeholder="donor@example.com">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Password *</label>
+                            <input type="password" class="form-control" id="password" required minlength="6" placeholder="Minimum 6 characters">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Blood Group *</label>
+                            <select class="form-select" id="bloodGroup" required>
+                                <option value="">Select</option>
+                                {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                <option value="{{ bg }}">{{ bg }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Age (18-65) *</label>
+                            <input type="number" class="form-control" id="age" min="18" max="65" required placeholder="24">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Gender (Optional)</label>
+                            <select class="form-select" id="gender">
+                                <option value="">Prefer not to say</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Contact Number *</label>
+                            <input type="tel" class="form-control" id="contactNumber" required placeholder="+91-9845011100">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Previous Donation Date</label>
+                            <input type="date" class="form-control" id="previousDonationDate">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Current General Location *</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="currentLocation" required placeholder="Click GPS button or enter neighborhood/city">
+                                <button type="button" class="btn btn-outline-blood" id="btnDetectGps">
+                                    <i class="bi bi-crosshair"></i> {{ t.btn_get_gps }}
+                                </button>
+                            </div>
+                            <div id="gpsStatus" class="small text-muted mt-1">Click the GPS button to auto-fill your area and coordinates.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Latitude</label>
+                            <input type="number" step="any" class="form-control form-control-sm" id="latitude" placeholder="e.g. 12.9716">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Longitude</label>
+                            <input type="number" step="any" class="form-control form-control-sm" id="longitude" placeholder="e.g. 77.5946">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Availability Status</label>
+                            <select class="form-select" id="isAvailable">
+                                <option value="true" selected>Available for Donation</option>
+                                <option value="false">Currently Unavailable</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 mt-3">
+                            <div class="form-check p-3 bg-light rounded border">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="consentGiven" required>
+                                <label class="form-check-label small" for="consentGiven">
+                                    I explicitly consent to storing my donor profile and GPS coordinates securely for blood compatibility matching. I understand my phone number and exact location are kept private unless I accept a verified request.
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn btn-blood btn-lg w-100" id="submitDonorBtn">
+                                <i class="bi bi-check-circle me-1"></i> Register as Blood Donor
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/gps.js') }}"></script>
+<script>
+document.getElementById("btnDetectGps").addEventListener("click", () => {
+    detectCurrentGPS({
+        latInputId: "latitude",
+        lonInputId: "longitude",
+        locationInputId: "currentLocation",
+        statusElementId: "gpsStatus",
+    });
+});
+
+document.getElementById("donorRegForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("submitDonorBtn");
+    btn.disabled = true;
+    try {
+        const payload = {
+            full_name: document.getElementById("fullName").value,
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value,
+            blood_group: document.getElementById("bloodGroup").value,
+            age: document.getElementById("age").value,
+            gender: document.getElementById("gender").value,
+            contact_number: document.getElementById("contactNumber").value,
+            previous_donation_date: document.getElementById("previousDonationDate").value,
+            current_location: document.getElementById("currentLocation").value,
+            latitude: document.getElementById("latitude").value,
+            longitude: document.getElementById("longitude").value,
+            is_available: document.getElementById("isAvailable").value === "true",
+            consent_given: document.getElementById("consentGiven").checked,
+        };
+        const res = await apiFetch("/api/donors/register", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        showAlert("regAlert", res.message, "success");
+        setTimeout(() => { window.location.href = res.redirect_url || "/donor-dashboard"; }, 900);
+    } catch (err) {
+        showAlert("regAlert", err.message, "danger");
+    } finally {
+        btn.disabled = false;
+    }
+});
+</script>
+{% endblock %}

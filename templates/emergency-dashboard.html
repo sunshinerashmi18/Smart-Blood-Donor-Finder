@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Emergency Dashboard &amp; Analytics - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-0"><i class="bi bi-activity text-danger me-2"></i>Emergency Requests &amp; Demand Hotspots</h2>
+            <p class="text-muted mb-0">Live emergency blood requests, verification workflow, and Pandas-powered demand hotspot analytics.</p>
+        </div>
+        <a href="{{ url_for('request.blood_request_page') }}" class="btn btn-blood">
+            <i class="bi bi-plus-circle me-1"></i> New Blood Request
+        </a>
+    </div>
+
+    <div id="emAlert"></div>
+
+    <!-- Active Emergency Requests Table -->
+    <div class="card-health p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="fw-bold mb-0">Active &amp; Recent Blood Requests</h5>
+            <select class="form-select form-select-sm w-auto" id="statusFilter">
+                <option value="">All Statuses</option>
+                <option value="Pending Verification">Pending Verification</option>
+                <option value="Verified">Verified</option>
+                <option value="Donors Notified">Donors Notified</option>
+                <option value="Donor Responded">Donor Responded</option>
+                <option value="Fulfilled">Fulfilled</option>
+            </select>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Blood</th>
+                        <th>Hospital &amp; Area</th>
+                        <th>Urgency</th>
+                        <th>Required Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="requestsTableBody">
+                    <tr><td colspan="7" class="text-center text-muted">Loading requests...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Blood Demand Hotspot Analysis (Pandas + Chart.js + Matplotlib + Leaflet) -->
+    <div class="card-health p-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow text-danger me-2"></i>Blood Demand Hotspot Analysis</h4>
+                <div id="analyticsNotice" class="small text-muted mt-1"></div>
+            </div>
+            <span class="badge bg-light text-dark border">Powered by Python &amp; Pandas</span>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <h6 class="fw-bold">Requests by Blood Group</h6>
+                <canvas id="bgDemandChart" height="170"></canvas>
+                <div class="mt-3">
+                    <h6 class="fw-bold small text-muted">Server-Rendered Matplotlib Chart:</h6>
+                    <img id="matplotlibChartImg" src="/api/analytics/demand-chart.png" alt="Matplotlib Blood Demand Chart" class="img-fluid rounded border bg-white p-2" onerror="this.style.display='none'">
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <h6 class="fw-bold">Demand Trends Over Time</h6>
+                <canvas id="trendChart" height="150"></canvas>
+                <h6 class="fw-bold mt-3">Geographical Demand Hotspots</h6>
+                <div id="hotspotMap" class="map-container map-container-sm mt-2"></div>
+                <div id="hotspotList" class="small mt-2"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+const userRole = "{{ current_user.role if current_user.is_authenticated else '' }}";
+const hotspotMap = L.map("hotspotMap").setView([12.9716, 77.5946], 11);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap contributors",
+}).addTo(hotspotMap);
+const hotspotLayer = L.layerGroup().addTo(hotspotMap);
+
+async function loadRequests() {
+    const status = document.getElementById("statusFilter").value;
+    const url = status ? `/api/requests?status=${encodeURIComponent(status)}` : "/api/requests";
+    const data = await apiFetch(url);
+    const tbody = document.getElementById("requestsTableBody");
+
+    if (!data.requests.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">No blood requests found.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = data.requests.map((r) => {
+        const canVerify = (userRole === "admin" || userRole === "hospital") && r.status === "Pending Verification";
+        const canFulfill = (userRole === "admin" || userRole === "hospital") && ["Verified", "Donors Notified", "Donor Responded"].includes(r.status);
+        return `
+            <tr>
+                <td><code>${escapeHtml(r.tracking_code)}</code></td>
+                <td><span class="blood-pill">${escapeHtml(r.required_blood_group)}</span> <small class="text-muted">x${r.units_required}</small></td>
+                <td>
+                    <div class="fw-semibold">${escapeHtml(r.hospital_name)}</div>
+                    <div class="small text-muted">${escapeHtml(r.hospital_location)}</div>
+                    ${r.patient_name ? `<div class="small text-secondary">Patient: ${escapeHtml(r.patient_name)} | Contact: ${escapeHtml(r.contact_info)}</div>` : ""}
+                </td>
+                <td><span class="badge ${r.emergency_level === 'Critical' ? 'bg-danger' : (r.emergency_level === 'Urgent' ? 'bg-warning text-dark' : 'bg-secondary')}">${escapeHtml(r.emergency_level)}</span></td>
+                <td>${escapeHtml(r.required_date)}</td>
+                <td><span class="status-chip ${statusBadgeClass(r.status)}">${escapeHtml(r.status)}</span></td>
+                <td>
+                    ${canVerify ? `<button class="btn btn-sm btn-blood mb-1" onclick="verifyRequest(${r.id})">Verify &amp; Notify</button>` : ""}
+                    ${canFulfill ? `<button class="btn btn-sm btn-outline-success mb-1" onclick="markFulfilled(${r.id})">Mark Fulfilled</button>` : ""}
+                    ${!canVerify && !canFulfill ? `<span class="small text-muted">Tracked</span>` : ""}
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+async function verifyRequest(id) {
+    try {
+        const res = await apiFetch(`/api/requests/${id}/verify`, { method: "POST", body: JSON.stringify({}) });
+        showAlert("emAlert", res.message, "success");
+        loadRequests();
+    } catch (err) {
+        showAlert("emAlert", err.message, "danger");
+    }
+}
+
+async function markFulfilled(id) {
+    try {
+        const res = await apiFetch(`/api/requests/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: "Fulfilled" }),
+        });
+        showAlert("emAlert", res.message, "success");
+        loadRequests();
+    } catch (err) {
+        showAlert("emAlert", err.message, "danger");
+    }
+}
+
+async function loadAnalytics() {
+    const analytics = await apiFetch("/api/analytics/demand");
+    document.getElementById("analyticsNotice").textContent = analytics.data_notice;
+    renderBloodGroupChart("bgDemandChart", analytics.blood_group_counts);
+    renderTrendChart("trendChart", analytics.trends_over_time);
+
+    hotspotLayer.clearLayers();
+    const listEl = document.getElementById("hotspotList");
+    if (!analytics.sufficient_data || !analytics.hotspots.length) {
+        listEl.innerHTML = `<div class="alert alert-light border mb-0">${escapeHtml(analytics.data_notice)}</div>`;
+        return;
+    }
+
+    const bounds = [];
+    listEl.innerHTML = analytics.hotspots.map((h) => {
+        L.circleMarker([h.latitude, h.longitude], {
+            radius: Math.min(22, 8 + h.request_count * 4),
+            color: "#9b1c1c",
+            fillColor: "#ef4444",
+            fillOpacity: 0.5,
+        })
+        .bindPopup(`<strong>${escapeHtml(h.area)}</strong><br>Requests: ${h.request_count}<br>Top Group: ${escapeHtml(h.top_blood_group)}`)
+        .addTo(hotspotLayer);
+        bounds.push([h.latitude, h.longitude]);
+
+        return `<div class="d-flex justify-content-between border-bottom py-1">
+            <span><strong>${escapeHtml(h.area)}</strong> (Top: ${escapeHtml(h.top_blood_group)})</span>
+            <span class="badge bg-danger-subtle text-danger">${h.request_count} req / ${h.total_units} units</span>
+        </div>`;
+    }).join("");
+
+    if (bounds.length) hotspotMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
+}
+
+document.getElementById("statusFilter").addEventListener("change", loadRequests);
+loadRequests();
+loadAnalytics();
+</script>
+{% endblock %}

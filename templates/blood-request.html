@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_request_blood }} - {{ t.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card-health p-4">
+                <h2 class="fw-bold mb-1 text-danger"><i class="bi bi-exclamation-diamond-fill me-2"></i>Emergency Blood Request</h2>
+                <p class="text-muted small mb-4">Submit patient and hospital details. Requests submitted by general users enter verification before notifying matching donors; verified hospitals notify immediately.</p>
+
+                <div id="reqAlert"></div>
+
+                <form id="bloodRequestForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Patient Name *</label>
+                            <input type="text" class="form-control" id="patientName" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Blood Group *</label>
+                            <select class="form-select" id="reqBloodGroup" required>
+                                <option value="">Select</option>
+                                {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                <option value="{{ bg }}">{{ bg }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Units Needed *</label>
+                            <input type="number" class="form-control" id="unitsRequired" min="1" max="20" value="1" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Select Verified Hospital (Optional)</label>
+                            <select class="form-select" id="hospitalSelect">
+                                <option value="">-- Enter hospital manually --</option>
+                                {% for h in hospitals %}
+                                <option value="{{ h.id }}" data-name="{{ h.name }}" data-loc="{{ h.address }}, {{ h.city }}" data-lat="{{ h.latitude }}" data-lon="{{ h.longitude }}">
+                                    {{ h.name }} ({{ h.city }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Hospital Name *</label>
+                            <input type="text" class="form-control" id="hospitalName" required placeholder="e.g. Victoria General Hospital">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Hospital Location *</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="hospitalLocation" required placeholder="Area / City">
+                                <button type="button" class="btn btn-outline-blood" id="btnReqGps">
+                                    <i class="bi bi-crosshair"></i> {{ t.btn_get_gps }}
+                                </button>
+                            </div>
+                            <div id="reqGpsStatus" class="small text-muted mt-1"></div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Latitude</label>
+                            <input type="number" step="any" class="form-control form-control-sm" id="reqLat" value="12.9634">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Longitude</label>
+                            <input type="number" step="any" class="form-control form-control-sm" id="reqLon" value="77.5738">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Contact Person *</label>
+                            <input type="text" class="form-control" id="contactPerson" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Contact Phone *</label>
+                            <input type="tel" class="form-control" id="contactInfo" required placeholder="+91-9845000000">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Emergency Level *</label>
+                            <select class="form-select" id="emergencyLevel" required>
+                                <option value="Normal">Normal</option>
+                                <option value="Urgent" selected>Urgent</option>
+                                <option value="Critical">Critical</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Required Date *</label>
+                            <input type="date" class="form-control" id="requiredDate" required>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Additional Information</label>
+                            <textarea class="form-control" id="additionalInfo" rows="2" placeholder="Ward, cross-match notes, or timing"></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-blood btn-lg w-100">
+                                <i class="bi bi-send-fill me-1"></i> Submit Blood Request
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card-health p-3 mb-4">
+                <h5 class="fw-bold mb-2">Detected Hospital Location</h5>
+                <div id="requestMap" class="map-container map-container-sm"></div>
+            </div>
+
+            <div class="card-health p-4 mb-4" id="submissionResultCard" style="display:none;">
+                <h5 class="fw-bold text-success">Request Recorded</h5>
+                <div id="submissionResultBody" class="small"></div>
+            </div>
+
+            <div class="card-health p-4">
+                <h5 class="fw-bold mb-2"><i class="bi bi-search me-1 text-danger"></i>Track Existing Request</h5>
+                <div class="input-group mb-2">
+                    <input type="text" class="form-control" id="trackCodeInput" placeholder="Enter Tracking Code (e.g. REQ-DEMO01)">
+                    <button class="btn btn-dark" type="button" id="btnTrackReq">Track</button>
+                </div>
+                <div id="trackResult" class="small"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/gps.js') }}"></script>
+<script src="{{ url_for('static', filename='js/donor-map.js') }}"></script>
+<script>
+const requestMap = new DonorMapManager("requestMap", [12.9634, 77.5738], 13);
+requestMap.setSingleMarker(12.9634, 77.5738, "Hospital / Request Location");
+
+// Set default required date to today
+document.getElementById("requiredDate").valueAsDate = new Date();
+
+document.getElementById("hospitalSelect").addEventListener("change", (e) => {
+    const opt = e.target.selectedOptions[0];
+    if (!opt || !opt.value) return;
+    document.getElementById("hospitalName").value = opt.dataset.name;
+    document.getElementById("hospitalLocation").value = opt.dataset.loc;
+    document.getElementById("reqLat").value = opt.dataset.lat;
+    document.getElementById("reqLon").value = opt.dataset.lon;
+    requestMap.setSingleMarker(Number(opt.dataset.lat), Number(opt.dataset.lon), opt.dataset.name);
+});
+
+document.getElementById("btnReqGps").addEventListener("click", () => {
+    detectCurrentGPS({
+        latInputId: "reqLat",
+        lonInputId: "reqLon",
+        locationInputId: "hospitalLocation",
+        statusElementId: "reqGpsStatus",
+        onDetected: (pos) => requestMap.setSingleMarker(pos.latitude, pos.longitude, pos.location),
+    });
+});
+
+document.getElementById("bloodRequestForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiFetch("/api/requests", {
+            method: "POST",
+            body: JSON.stringify({
+                patient_name: document.getElementById("patientName").value,
+                required_blood_group: document.getElementById("reqBloodGroup").value,
+                units_required: document.getElementById("unitsRequired").value,
+                hospital_id: document.getElementById("hospitalSelect").value || null,
+                hospital_name: document.getElementById("hospitalName").value,
+                hospital_location: document.getElementById("hospitalLocation").value,
+                latitude: document.getElementById("reqLat").value,
+                longitude: document.getElementById("reqLon").value,
+                contact_person: document.getElementById("contactPerson").value,
+                contact_info: document.getElementById("contactInfo").value,
+                emergency_level: document.getElementById("emergencyLevel").value,
+                required_date: document.getElementById("requiredDate").value,
+                additional_info: document.getElementById("additionalInfo").value,
+            }),
+        });
+        showAlert("reqAlert", res.message, "success");
+        const card = document.getElementById("submissionResultCard");
+        card.style.display = "block";
+        document.getElementById("submissionResultBody").innerHTML = `
+            <div><strong>Tracking Code:</strong> <code>${escapeHtml(res.request.tracking_code)}</code></div>
+            <div><strong>Status:</strong> <span class="badge ${statusBadgeClass(res.request.status)}">${escapeHtml(res.request.status)}</span></div>
+            <div class="mt-1"><strong>Compatible Eligible Donors Nearby:</strong> ${res.matching_donors_preview.length}</div>
+            <div><strong>Donors Notified:</strong> ${res.notified_count}</div>
+        `;
+        document.getElementById("trackCodeInput").value = res.request.tracking_code;
+    } catch (err) {
+        showAlert("reqAlert", err.message, "danger");
+    }
+});
+
+document.getElementById("btnTrackReq").addEventListener("click", async () => {
+    const code = document.getElementById("trackCodeInput").value.trim();
+    if (!code) return;
+    const out = document.getElementById("trackResult");
+    try {
+        const res = await apiFetch(`/api/requests/track/${encodeURIComponent(code)}`);
+        const r = res.request;
+        out.innerHTML = `
+            <div class="p-3 bg-light rounded border">
+                <div><strong>${escapeHtml(r.tracking_code)}</strong> &bull; <span class="blood-pill">${escapeHtml(r.required_blood_group)}</span></div>
+                <div class="mt-1"><strong>Hospital:</strong> ${escapeHtml(r.hospital_name)} (${escapeHtml(r.hospital_location)})</div>
+                <div><strong>Emergency:</strong> ${escapeHtml(r.emergency_level)} &bull; <strong>Units:</strong> ${r.units_required}</div>
+                <div><strong>Status:</strong> <span class="badge ${statusBadgeClass(r.status)}">${escapeHtml(r.status)}</span></div>
+                <div><strong>Donor Acceptances:</strong> ${r.accepted_count ?? 0}</div>
+            </div>
+        `;
+    } catch (err) {
+        out.innerHTML = `<div class="text-danger">${escapeHtml(err.message)}</div>`;
+    }
+});
+</script>
+{% endblock %}
